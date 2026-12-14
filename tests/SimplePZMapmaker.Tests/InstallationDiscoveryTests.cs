@@ -21,6 +21,15 @@ public static class InstallationDiscoveryTests {
    var game=Game(root,"Manual folder");var workspace=Path.Combine(root,"editor");var assets=new GameAssetCatalog(workspace,game);Check(assets.Ready,"Fixture did not load");assets.Refresh("\""+game+"\"");var again=new GameAssetCatalog(workspace,"");Check(again.Ready&&again.GamePath==game,"Manual game folder not remembered");Reject(()=>again.Refresh(Path.Combine(root,"missing")));Check(again.Ready&&again.GamePath==game,"Bad selection erased game catalog");
    var saved=Path.Combine(workspace,"work","assets","source.json");File.WriteAllText(saved,"{ broken");var recovered=new GameAssetCatalog(workspace,Path.Combine(root,"stale-configured-path"),new GameInstallationDiscovery([root],false));Check(recovered.Ready,"Broken remembered or configured path prevented Steam discovery");
   }));
+  yield return("Build 42.23 tile definitions in media/tile_definitions are discovered and loaded",()=>Fixture(root=>{
+   var game=Game(root,"ProjectZomboid 42.23");var media=Path.Combine(game,"media");var moved=Path.Combine(media,"tile_definitions");Directory.CreateDirectory(moved);
+   File.Move(Path.Combine(media,"newtiledefinitions.tiles.txt"),Path.Combine(moved,"newtiledefinitions.tiles.txt"));
+   File.WriteAllText(Path.Combine(moved,"tiledefinitions_erosion.tiles.txt"),"// erosionfixture_0\ntile\n{\nsolidfloor = true\n}\n");
+   Check(GameInstallationDiscovery.LooksLikeGame(game),"Game with media/tile_definitions was not recognised");
+   Check(new GameInstallationDiscovery([root],false).Find().Installations.Any(i=>i.GamePath==game),"Steam discovery skipped the 42.23 layout");
+   var assets=new GameAssetCatalog(Path.Combine(root,"editor"),game);Check(assets.Ready,"Catalog did not load 42.23 tile definitions");
+   Check(assets.Get("discoveryfixture_0").Floor&&assets.Get("erosionfixture_0").Floor,"Tile definitions from media/tile_definitions were not indexed");
+  }));
   yield return("malformed Steam metadata is bounded and never invents a game location",()=>Fixture(root=>{
    Directory.CreateDirectory(Path.Combine(root,"steamapps"));File.WriteAllText(Path.Combine(root,"steamapps","libraryfolders.vdf"),"\"libraryfolders\" { \"1\" { \"path\" \"unterminated");File.WriteAllText(Path.Combine(root,"steamapps","appmanifest_108600.acf"),"\"AppState\" { \"installdir\" \"../../escape\" }");var result=new GameInstallationDiscovery([root],false).Find();Check(result.Installations.Count==0,"Malformed metadata invented an installation");var assets=new GameAssetCatalog(Path.Combine(root,"editor"),"",new GameInstallationDiscovery([],false));Check(!assets.Ready&&assets.GamePath=="","Empty discovery invented a machine path");
   }));

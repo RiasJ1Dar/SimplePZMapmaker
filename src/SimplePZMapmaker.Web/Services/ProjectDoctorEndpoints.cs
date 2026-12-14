@@ -134,6 +134,8 @@ public static class ProjectDoctorEndpoints
             {
                 if (!Regex.IsMatch(name, @"^[A-Za-z0-9_-]{1,160}$")) continue;
                 var binary = Path.Combine(media, name + ".tiles"); var text = binary + ".txt";
+                // Build 42.23+ keeps the game's own definitions in media/tile_definitions.
+                if (source.RequiredModId is null) text = GameInstallationDiscovery.TileDefinitionFile(source.Root, name + ".tiles.txt") ?? text;
                 // GameAssetCatalog uses game text files, while registered mods prefer binary.
                 var selected = source.RequiredModId is null ? File.Exists(text) ? text : null : File.Exists(binary) ? binary : File.Exists(text) ? text : null;
                 if (selected is null) continue;
